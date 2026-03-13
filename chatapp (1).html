@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a40;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --text: #e8e8f0;
+    --muted: #6b6b88;
+    --online: #43e97b;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow blobs */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.15;
+  }
+  .blob-1 { width: 400px; height: 400px; background: var(--accent); top: -100px; left: -100px; }
+  .blob-2 { width: 300px; height: 300px; background: var(--accent2); bottom: -80px; right: -80px; }
+
+  /* ─── SCREENS ─── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ─── AUTH CARD ─── */
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 40px;
+    width: 100%;
+    max-width: 400px;
+    position: relative;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 0 60px rgba(108,99,255,0.08), 0 20px 60px rgba(0,0,0,0.4);
+  }
+
+  .auth-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 32px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .auth-title {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: -0.5px;
+  }
+
+  .auth-sub {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 32px;
+  }
+
+  .field {
+    margin-bottom: 18px;
+  }
+
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(108,99,255,0.12);
+  }
+
+  .field input::placeholder { color: var(--muted); }
+
+  .btn {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+    letter-spacing: 0.3px;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #8b83ff);
+    color: white;
+    box-shadow: 0 4px 20px rgba(108,99,255,0.3);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 28px rgba(108,99,255,0.45);
+  }
+
+  .btn-primary:active { transform: translateY(0); }
+
+  .auth-switch {
+    text-align: center;
+    margin-top: 24px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .auth-switch a {
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .auth-switch a:hover { text-decoration: underline; }
+
+  .error-msg {
+    background: rgba(255,101,132,0.1);
+    border: 1px solid rgba(255,101,132,0.3);
+    color: var(--accent2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .error-msg.show { display: block; }
+
+  .success-msg {
+    background: rgba(67,233,123,0.1);
+    border: 1px solid rgba(67,233,123,0.3);
+    color: var(--accent3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .success-msg.show { display: block; }
+
+  .strength-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+
+  .strength-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s, background 0.3s;
+    width: 0;
+  }
+
+  /* ─── CHAT SCREEN ─── */
+  #chat-screen {
+    align-items: stretch;
+  }
+
+  .chat-layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    width: 100%;
+    height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar-header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sidebar-logo .logo-icon { width: 28px; height: 28px; font-size: 14px; }
+  .sidebar-logo .logo-text { font-size: 17px; }
+
+  .btn-logout {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-logout:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .me-card {
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(108,99,255,0.05);
+  }
+
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .avatar::after {
+    content: '';
+    position: absolute;
+    bottom: 1px; right: 1px;
+    width: 9px; height: 9px;
+    background: var(--online);
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+  }
+
+  .me-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .me-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .users-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 0;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 4px 20px 10px;
+  }
+
+  .user-item {
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border-left: 2px solid transparent;
+  }
+
+  .user-item:hover { background: var(--surface2); }
+
+  .user-item.active {
+    background: rgba(108,99,255,0.1);
+    border-left-color: var(--accent);
+  }
+
+  .user-item .uname {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .user-item .ustatus {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .unread-badge {
+    margin-left: auto;
+    background: var(--accent);
+    color: white;
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* Main chat */
+  .chat-main {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    position: relative;
+  }
+
+  .chat-topbar {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+  }
+
+  .chat-with-name {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .chat-with-status {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent3);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .chat-with-status::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent3);
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .messages-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .messages-area::-webkit-scrollbar { width: 4px; }
+  .messages-area::-webkit-scrollbar-track { background: transparent; }
+  .messages-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .day-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .day-divider::before, .day-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .msg-group {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 8px;
+  }
+
+  .msg-group.mine { align-items: flex-end; }
+  .msg-group.theirs { align-items: flex-start; }
+
+  .msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .msg-group.mine .msg-meta { flex-direction: row-reverse; }
+
+  .msg-author {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .msg-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--border);
+  }
+
+  .bubble {
+    max-width: 65%;
+    padding: 10px 15px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    position: relative;
+    word-break: break-word;
+  }
+
+  .msg-group.mine .bubble {
+    background: linear-gradient(135deg, var(--accent), #8b83ff);
+    color: white;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 2px 12px rgba(108,99,255,0.25);
+  }
+
+  .msg-group.theirs .bubble {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+
+  /* Chat input */
+  .chat-input-area {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    resize: none;
+    max-height: 100px;
+    line-height: 1.4;
+  }
+
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent), #8b83ff);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    box-shadow: 0 2px 12px rgba(108,99,255,0.3);
+    font-size: 18px;
+  }
+
+  .send-btn:hover { transform: scale(1.05); }
+  .send-btn:active { transform: scale(0.97); }
+
+  /* Empty state */
+  .empty-chat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 13px;
+    gap: 12px;
+  }
+
+  .empty-icon {
+    width: 60px; height: 60px;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 26px;
+    color: var(--border);
+  }
+
+  .no-users {
+    padding: 20px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* Scrollbar */
+  .users-section::-webkit-scrollbar { width: 4px; }
+  .users-section::-webkit-scrollbar-track { background: transparent; }
+  .users-section::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .credits {
+    text-align: center;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+  }
+
+  .credits span {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 500;
+  }
+
+  .sidebar-credits {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+
+  .sidebar-credits span {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 500;
+  }
+
+  /* Animations */
+  .auth-card { animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .bubble { animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.9) translateY(4px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  /* Typing indicator */
+  .typing-dots {
+    display: flex; gap: 4px; align-items: center;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    border-bottom-left-radius: 4px;
+    width: fit-content;
+  }
+  .typing-dots span {
+    width: 6px; height: 6px;
+    background: var(--muted);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+  }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .chat-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- REGISTER SCREEN -->
+<div id="register-screen" class="screen active">
+  <div class="auth-card">
+    <div class="logo">
+      <div class="logo-icon">💬</div>
+      <span class="logo-text">Nexus Chat</span>
+    </div>
+    <div class="auth-title">Crear cuenta</div>
+    <div class="auth-sub">// únete a la conversación</div>
+
+    <div class="field">
+      <label>Usuario</label>
+      <input type="text" id="reg-username" placeholder="ej: ana_dev" autocomplete="off" maxlength="20">
+    </div>
+    <div class="field">
+      <label>Contraseña</label>
+      <input type="password" id="reg-password" placeholder="mínimo 6 caracteres" oninput="checkStrength(this.value)">
+      <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
+    </div>
+    <div class="field">
+      <label>Confirmar contraseña</label>
+      <input type="password" id="reg-confirm" placeholder="repite tu contraseña">
+    </div>
+
+    <button class="btn btn-primary" onclick="register()">Crear cuenta →</button>
+    <div class="error-msg" id="reg-error"></div>
+    <div class="success-msg" id="reg-success"></div>
+
+    <div class="auth-switch">
+      ¿Ya tienes cuenta? <a onclick="showScreen('login')">Iniciar sesión</a>
+    </div>
+    <div class="credits">Creado por <span>Haliel Montero</span></div>
+  </div>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen" class="screen">
+  <div class="auth-card">
+    <div class="logo">
+      <div class="logo-icon">💬</div>
+      <span class="logo-text">Nexus Chat</span>
+    </div>
+    <div class="auth-title">Bienvenido de vuelta</div>
+    <div class="auth-sub">// inicia sesión para continuar</div>
+
+    <div class="field">
+      <label>Usuario</label>
+      <input type="text" id="login-username" placeholder="tu nombre de usuario" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Contraseña</label>
+      <input type="password" id="login-password" placeholder="tu contraseña">
+    </div>
+
+    <button class="btn btn-primary" onclick="login()">Entrar →</button>
+    <div class="error-msg" id="login-error"></div>
+
+    <div class="auth-switch">
+      ¿No tienes cuenta? <a onclick="showScreen('register')">Regístrate gratis</a>
+    </div>
+    <div class="credits">Creado por <span>Haliel Montero</span></div>
+  </div>
+</div>
+
+<!-- CHAT SCREEN -->
+<div id="chat-screen" class="screen">
+  <div class="chat-layout">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <div class="logo-icon">💬</div>
+          <span class="logo-text">Nexus</span>
+        </div>
+        <button class="btn-logout" onclick="logout()">salir</button>
+      </div>
+
+      <div class="me-card">
+        <div class="avatar" id="me-avatar"></div>
+        <div>
+          <div class="me-name" id="me-name"></div>
+          <div class="me-tag">tú · en línea</div>
+        </div>
+      </div>
+
+      <div class="users-section">
+        <div class="section-label">Usuarios registrados</div>
+        <div id="users-list"></div>
+      </div>
+
+      <div class="sidebar-credits">Creado por <span>Haliel Montero</span></div>
+    </div>
+
+    <!-- Main -->
+    <div class="chat-main" id="chat-main">
+      <div class="empty-chat" id="empty-state">
+        <div class="empty-icon">💬</div>
+        <div>Selecciona un usuario para chatear</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STORAGE (en memoria + sessionStorage para persistir sesión) ───
+
+const DB = {
+  get users() { return JSON.parse(localStorage.getItem('nx_users') || '{}'); },
+  set users(v) { localStorage.setItem('nx_users', JSON.stringify(v)); },
+  get messages() { return JSON.parse(localStorage.getItem('nx_msgs') || '{}'); },
+  set messages(v) { localStorage.setItem('nx_msgs', JSON.stringify(v)); },
+};
+
+// ─── HASH SIMPLE (SHA-256 usando Web Crypto API) ───
+
+async function hashPwd(pwd) {
+  const enc = new TextEncoder().encode(pwd + 'nx_salt_2024');
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ─── ESTADO ───
+
+let currentUser = null;
+let activeChat = null;
+let chatInterval = null;
+
+// ─── COLORES DE AVATAR ───
+
+const COLORS = [
+  ['#6c63ff','#fff'], ['#ff6584','#fff'], ['#43e97b','#0a0a0f'],
+  ['#f7971e','#0a0a0f'], ['#4facfe','#0a0a0f'], ['#fa709a','#fff'],
+  ['#a18cd1','#fff'], ['#fda085','#fff'],
+];
+
+function avatarColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffffffff;
+  const [bg, fg] = COLORS[Math.abs(h) % COLORS.length];
+  return { bg, fg };
+}
+
+function makeAvatar(el, name) {
+  const { bg, fg } = avatarColor(name);
+  el.style.background = bg;
+  el.style.color = fg;
+  el.textContent = name[0].toUpperCase();
+}
+
+// ─── PANTALLAS ───
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(name + '-screen').classList.add('active');
+
+  // Reset animación card
+  const card = document.querySelector('#' + name + '-screen .auth-card');
+  if (card) {
+    card.style.animation = 'none';
+    card.offsetHeight;
+    card.style.animation = '';
+  }
+}
+
+// ─── VALIDACIONES ───
+
+function validateUsername(u) {
+  if (!u) return 'El nombre de usuario es requerido.';
+  if (u.length < 3) return 'Mínimo 3 caracteres.';
+  if (u.length > 20) return 'Máximo 20 caracteres.';
+  if (!/^[a-zA-Z0-9_]+$/.test(u)) return 'Solo letras, números y guion bajo.';
+  return null;
+}
+
+function validatePassword(p) {
+  if (!p) return 'La contraseña es requerida.';
+  if (p.length < 6) return 'Mínimo 6 caracteres.';
+  return null;
+}
+
+function checkStrength(pwd) {
+  const fill = document.getElementById('strength-fill');
+  let score = 0;
+  if (pwd.length >= 6) score++;
+  if (pwd.length >= 10) score++;
+  if (/[A-Z]/.test(pwd)) score++;
+  if (/[0-9]/.test(pwd)) score++;
+  if (/[^a-zA-Z0-9]/.test(pwd)) score++;
+  const pct = (score / 5) * 100;
+  const colors = ['#ff6584', '#fda085', '#f7971e', '#43e97b', '#43e97b'];
+  fill.style.width = pct + '%';
+  fill.style.background = colors[Math.min(score - 1, 4)] || 'transparent';
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function showSuccess(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ─── REGISTRO ───
+
+async function register() {
+  document.getElementById('reg-error').classList.remove('show');
+  const username = document.getElementById('reg-username').value.trim().toLowerCase();
+  const password = document.getElementById('reg-password').value;
+  const confirm  = document.getElementById('reg-confirm').value;
+
+  const uErr = validateUsername(username);
+  if (uErr) { showError('reg-error', uErr); return; }
+
+  const pErr = validatePassword(password);
+  if (pErr) { showError('reg-error', pErr); return; }
+
+  if (password !== confirm) { showError('reg-error', 'Las contraseñas no coinciden.'); return; }
+
+  const users = DB.users;
+  if (users[username]) { showError('reg-error', '⚠ Ese nombre de usuario ya existe.'); return; }
+
+  const hash = await hashPwd(password);
+  users[username] = { hash, createdAt: Date.now() };
+  DB.users = users;
+
+  document.getElementById('reg-password').value = '';
+  document.getElementById('reg-confirm').value = '';
+  document.getElementById('reg-username').value = '';
+  document.getElementById('strength-fill').style.width = '0';
+
+  showSuccess('reg-success', '✓ Cuenta creada. ¡Inicia sesión!');
+  setTimeout(() => showScreen('login'), 1500);
+}
+
+// ─── LOGIN ───
+
+async function login() {
+  const username = document.getElementById('login-username').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+
+  if (!username || !password) { showError('login-error', 'Completa todos los campos.'); return; }
+
+  const users = DB.users;
+  if (!users[username]) { showError('login-error', 'Usuario o contraseña incorrectos.'); return; }
+
+  const hash = await hashPwd(password);
+  if (users[username].hash !== hash) { showError('login-error', 'Usuario o contraseña incorrectos.'); return; }
+
+  currentUser = username;
+  sessionStorage.setItem('nx_session', username);
+  enterChat();
+}
+
+// ─── LOGOUT ───
+
+function logout() {
+  currentUser = null;
+  activeChat = null;
+  sessionStorage.removeItem('nx_session');
+  if (chatInterval) clearInterval(chatInterval);
+  document.getElementById('login-username').value = '';
+  document.getElementById('login-password').value = '';
+  showScreen('login');
+}
+
+// ─── CHAT ───
+
+function chatKey(a, b) {
+  return [a, b].sort().join('::');
+}
+
+function enterChat() {
+  showScreen('chat');
+
+  // Avatar y nombre propio
+  const meAvatar = document.getElementById('me-avatar');
+  makeAvatar(meAvatar, currentUser);
+  document.getElementById('me-name').textContent = currentUser;
+
+  renderUsersList();
+  resetChatMain();
+
+  // Auto-refresh usuarios y mensajes cada 2s
+  if (chatInterval) clearInterval(chatInterval);
+  chatInterval = setInterval(() => {
+    renderUsersList();
+    if (activeChat) renderMessages();
+  }, 2000);
+}
+
+function renderUsersList() {
+  const list = document.getElementById('users-list');
+  const users = DB.users;
+  const others = Object.keys(users).filter(u => u !== currentUser);
+
+  if (others.length === 0) {
+    list.innerHTML = '<div class="no-users">Aún no hay otros usuarios.<br>Invita a alguien a registrarse.</div>';
+    return;
+  }
+
+  list.innerHTML = others.map(u => {
+    const { bg } = avatarColor(u);
+    const isActive = activeChat === u ? 'active' : '';
+    // Contar mensajes no leídos
+    const msgs = getMessages(currentUser, u);
+    const unread = msgs.filter(m => m.from !== currentUser && !m.read).length;
+    const badgeHtml = unread > 0 ? `<span class="unread-badge">${unread}</span>` : '';
+    return `
+      <div class="user-item ${isActive}" onclick="openChat('${u}')">
+        <div class="avatar" style="background:${bg};color:#fff;width:34px;height:34px;font-size:13px;display:grid;place-items:center;border-radius:50%;font-weight:700;">${u[0].toUpperCase()}</div>
+        <div>
+          <div class="uname">${u}</div>
+          <div class="ustatus">en línea</div>
+        </div>
+        ${badgeHtml}
+      </div>`;
+  }).join('');
+}
+
+function getMessages(a, b) {
+  const msgs = DB.messages;
+  const key = chatKey(a, b);
+  return msgs[key] || [];
+}
+
+function saveMessage(from, to, text) {
+  const msgs = DB.messages;
+  const key = chatKey(from, to);
+  if (!msgs[key]) msgs[key] = [];
+  msgs[key].push({ from, to, text, time: Date.now(), id: Math.random().toString(36).slice(2), read: false });
+  DB.messages = msgs;
+}
+
+function markRead(a, b) {
+  const msgs = DB.messages;
+  const key = chatKey(a, b);
+  if (msgs[key]) {
+    msgs[key] = msgs[key].map(m => m.from !== a ? { ...m, read: true } : m);
+    DB.messages = msgs;
+  }
+}
+
+function openChat(user) {
+  activeChat = user;
+  markRead(currentUser, user);
+  renderUsersList();
+
+  const main = document.getElementById('chat-main');
+  main.innerHTML = `
+    <div class="chat-topbar">
+      <div class="avatar" id="chat-avatar" style="width:34px;height:34px;font-size:13px;"></div>
+      <div>
+        <div class="chat-with-name">${user}</div>
+        <div class="chat-with-status">en línea</div>
+      </div>
+    </div>
+    <div class="messages-area" id="messages-area"></div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="chat-input" placeholder="Escribe un mensaje..." rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+  `;
+
+  const avatarEl = document.getElementById('chat-avatar');
+  makeAvatar(avatarEl, user);
+
+  renderMessages();
+}
+
+function renderMessages() {
+  const area = document.getElementById('messages-area');
+  if (!area) return;
+
+  markRead(currentUser, activeChat);
+
+  const msgs = getMessages(currentUser, activeChat);
+  const scrolledToBottom = area.scrollHeight - area.clientHeight <= area.scrollTop + 60;
+
+  area.innerHTML = '';
+
+  if (msgs.length === 0) {
+    area.innerHTML = '<div style="text-align:center;color:var(--muted);font-family:var(--mono);font-size:12px;margin-top:40px;">No hay mensajes aún.<br>¡Di hola! 👋</div>';
+    return;
+  }
+
+  // Agrupar por día
+  let lastDay = null;
+  msgs.forEach(msg => {
+    const d = new Date(msg.time);
+    const day = d.toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
+
+    if (day !== lastDay) {
+      area.insertAdjacentHTML('beforeend', `<div class="day-divider">${day}</div>`);
+      lastDay = day;
+    }
+
+    const isMine = msg.from === currentUser;
+    const timeStr = d.toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' });
+    const group = document.createElement('div');
+    group.className = 'msg-group ' + (isMine ? 'mine' : 'theirs');
+    group.innerHTML = `
+      <div class="msg-meta">
+        <span class="msg-author">${msg.from}</span>
+        <span class="msg-time">${timeStr}</span>
+      </div>
+      <div class="bubble">${escapeHtml(msg.text)}</div>
+    `;
+    area.appendChild(group);
+  });
+
+  if (scrolledToBottom) area.scrollTop = area.scrollHeight;
+}
+
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text || !activeChat) return;
+
+  saveMessage(currentUser, activeChat, text);
+  input.value = '';
+  input.style.height = '';
+  renderMessages();
+  renderUsersList();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = '';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function resetChatMain() {
+  const main = document.getElementById('chat-main');
+  main.innerHTML = `
+    <div class="empty-chat">
+      <div class="empty-icon">💬</div>
+      <div>Selecciona un usuario para chatear</div>
+    </div>
+  `;
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+// ─── INIT ───
+
+// Restaurar sesión
+const savedSession = sessionStorage.getItem('nx_session');
+if (savedSession && DB.users[savedSession]) {
+  currentUser = savedSession;
+  enterChat();
+} else {
+  showScreen('register');
+}
+
+// Enter en login
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('login-screen').classList.contains('active')) login();
+    if (document.getElementById('register-screen').classList.contains('active')) register();
+  }
+});
+</script>
+</body>
+</html>
